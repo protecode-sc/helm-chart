@@ -177,6 +177,9 @@ worker:
   securityContext:
     enabled: true
   terminationGracePeriodSeconds: 21600
+  # Remove scan work directories left behind by killed workers (e.g. OOM kill) on startup
+  # and periodically. Requires a worker image that supports CLEAN_STALE_WORKDIRS.
+  cleanStaleWorkdirs: false
   keda:
     enabled: false
     minReplicaCount: 1

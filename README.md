@@ -505,6 +505,21 @@ Parameter                              | Description                          | 
 `minio.persistence.size`               | Size of MinIO claim.                 | 300Gi
 `minio.persistence.existingClaim`      | Existing claim to use for MinIO.     | ""
 
+##### Cleaning up after killed workers
+
+Scan data is written to the worker's temporary storage (`/tmp`), which is an ephemeral volume or, when
+`worker.storageClass` is set, a PVC. If a worker process is killed (typically out-of-memory), the scan's
+temporary directory is not removed. The volume survives the container restart, so leftovers can
+accumulate and fill the storage.
+
+Parameter                    | Description                                                    | Default
+---------------------------- | -------------------------------------------------------------- | -------
+`worker.cleanStaleWorkdirs`  | Remove work directories of dead scan processes on worker start and every 5 minutes. | false
+
+Only directories created by scan processes that no longer exist are removed; directories of running scans,
+caches and other files are left alone. This requires a worker image that supports `CLEAN_STALE_WORKDIRS`;
+older images ignore the setting.
+
 #### External Object Storage
 
 Black Duck Binary Analysis by default uses minio for storing data to persistent

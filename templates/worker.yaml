@@ -93,6 +93,10 @@ spec:
               value: "no"
             - name: SCANNER_CONCURRENCY
               value: {{ .Values.worker.concurrency | quote }}
+            {{- if .Values.worker.cleanStaleWorkdirs }}
+            - name: CLEAN_STALE_WORKDIRS
+              value: "true"
+            {{- end }}
             {{- if .Values.rabbitmq.enabled }}
             - name: BROKER_URL
               valueFrom:
