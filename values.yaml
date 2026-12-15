@@ -245,7 +245,7 @@ pgupgrader:
   enabled: true
   image:
     repository: "docker.io/blackducksoftware/bdba-pgupgrader"
-    tag: "2026.12.1"
+    tag: "2026.12.2"
 
 postgresql:
   image:
