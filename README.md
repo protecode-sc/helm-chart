@@ -3,12 +3,15 @@
 You can deploy Black Duck Binary Analysis on a Kubernetes cluster by using the Helm package manager.
 
 ## Changes
+
+### 2026.12.2
+* Updated frontend container to 2026.12.2
+ 
 ### 2026.12.1
 * Updated application containers (frontend 2026.12.1 and worker 2026.12.1)
 * Fixed fluent-bit configuration to survive race conditions with log rotations.
 
 ### 2026.9.2
-
 * Updated application containers (frontend 2026.9.4 and worker 2026.9.2).
 
 ### 2026.9.1
