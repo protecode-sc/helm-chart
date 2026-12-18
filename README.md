@@ -4,6 +4,9 @@ You can deploy Black Duck Binary Analysis on a Kubernetes cluster by using the H
 
 ## Changes
 
+### 2026.12.3
+* Update rabbitmq to 4.3.9, memcached to 1.6.47, fluentbit to 5.2.2 and postgresql to 15.20.
+
 ### 2026.12.2
 * Updated frontend container to 2026.12.2
  

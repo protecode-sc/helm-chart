@@ -251,7 +251,7 @@ postgresql:
   image:
     repository: "docker.io/library/postgres"
     # Upgrading to trixie would upgrade glibc, which causes issues with collation.
-    tag: "15.19-bookworm"
+    tag: "15.20-bookworm"
   enabled: true
   postgresqlUsername: bdba
   postgresqlPassword: CHANGEME
