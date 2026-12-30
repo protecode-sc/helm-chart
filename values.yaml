@@ -430,7 +430,8 @@ rabbitmq:
     enabled: false
     monitoring:
       # Secret with keys `username` and `password`, for a read-only (monitoring tag) user that the
-      # broker creates at start and KEDA uses to read queue lengths. Create it before installing.
+      # broker creates at start and KEDA uses to read queue lengths. Created automatically with
+      # frontend.createSecrets, like the other secrets of the bundled broker.
       existingSecret: bdba-rabbitmq-monitoring-secret
   rabbitmq:
     username: bdba

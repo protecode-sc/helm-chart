@@ -800,12 +800,11 @@ acknowledged, so over `amqp` (which counts only waiting jobs) KEDA sees an empty
 in the middle of scans. With `http`, KEDA reads the RabbitMQ management API.
 
 For the bundled RabbitMQ this turns on the management plugin (port 15672, reachable only through a separate
-ClusterIP service) and creates a read-only `monitoring` user at start. Create its credentials first:
-
-```
-$ kubectl create secret generic -n <namespace> bdba-rabbitmq-monitoring-secret \
-  --from-literal=username=bdba-monitor --from-literal=password=<random string>
-```
+ClusterIP service) and creates a read-only `monitoring` user at start. Its credentials are in the secret
+`rabbitmq.management.monitoring.existingSecret` (`bdba-rabbitmq-monitoring-secret`), which the initialization job
+creates if it does not exist, like the other secrets of the bundled RabbitMQ. It is only created by a frontend
+image that includes this, and with `frontend.createSecrets` disabled you need to create it yourself, see
+"Running without service account" below.
 
 For an external RabbitMQ, give `worker.keda.http.host` (management API URL), `worker.keda.http.existingSecret`
 (same keys) and `worker.keda.http.vhost`, and make sure that the broker has the management plugin enabled and
@@ -1319,4 +1318,10 @@ $ kubectl create secret generic -n <namespace> bdba-rabbitmq-broker-url \
 
 $ kubectl create secret generic -n <namespace> bdba-rabbitmq-erlang-cookie-secret \
   --from-literal=rabbitmq-erlang-cookie=<random string>
+```
+
+3) (If using embedded rabbitmq with `worker.keda.protocol=http`)
+```
+$ kubectl create secret generic -n <namespace> bdba-rabbitmq-monitoring-secret \
+  --from-literal=username=bdba-monitor --from-literal=password=<random string>
 ```
