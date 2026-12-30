@@ -1,4 +1,28 @@
 {{- if .Values.worker.keda.enabled }}
+{{- $http := eq .Values.worker.keda.protocol "http" }}
+{{- if and $http (not .Values.rabbitmq.enabled) (not .Values.worker.keda.http.host) }}
+{{- fail "worker.keda.http.host is required for KEDA protocol http with an external broker" }}
+{{- end }}
+{{- if and .Values.jobQueue.lateAck (not $http) }}
+{{- fail "worker.keda.protocol must be 'http' with jobQueue.lateAck: over amqp KEDA does not count jobs that workers are running, so it would scale down workers in the middle of scans" }}
+{{- end }}
+{{- if $http }}
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: {{ include "bdba.fullname" . }}-worker-keda-auth
+  labels:
+{{ include "bdba.labels" . | indent 4 }}
+spec:
+  secretTargetRef:
+    - parameter: username
+      name: {{ include "bdba.rabbitmq.monitoringSecretName" . }}
+      key: username
+    - parameter: password
+      name: {{ include "bdba.rabbitmq.monitoringSecretName" . }}
+      key: password
+---
+{{- end }}
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:
@@ -15,9 +39,21 @@ spec:
   triggers:
   - type: rabbitmq
     metadata:
-      protocol: "amqp"
-      queueName: "appcheck"
+      queueName: {{ include "bdba.jobqueue.name" . | quote }}
       mode: "QueueLength"
       value: {{ .Values.worker.keda.queueLength | quote }}
+      {{- if $http }}
+      protocol: "http"
+      {{- if .Values.rabbitmq.enabled }}
+      host: "http://{{ include "bdba.rabbitmq.fullname" . }}-management.{{ .Release.Namespace }}:15672"
+      {{- else }}
+      host: {{ .Values.worker.keda.http.host | quote }}
+      {{- end }}
+      vhostName: {{ .Values.worker.keda.http.vhost | quote }}
+    authenticationRef:
+      name: {{ include "bdba.fullname" . }}-worker-keda-auth
+      {{- else }}
+      protocol: "amqp"
       hostFromEnv: BROKER_URL
+      {{- end }}
 {{- end }}

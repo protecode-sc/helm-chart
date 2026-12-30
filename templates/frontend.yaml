@@ -74,7 +74,7 @@ spec:
             - name: METRICS
               value: "true"
           {{- end }}
-          {{- if .Values.worker.keda.enabled }}
+          {{- if and .Values.worker.keda.enabled (not .Values.jobQueue.lateAck) }}
             - name: "RETRY_PREFETCHED_JOBS"
               value: "true"
           {{- end }}

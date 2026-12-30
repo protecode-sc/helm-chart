@@ -146,6 +146,62 @@ We truncate at 63 chars because some Kubernetes name fields are limited to this 
 {{- printf "%s-%s" .Release.Name "rabbitmq" | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
+{{/*
+Name of the scan job queue. Workers and frontends must use the same name. RabbitMQ cannot change
+the type or arguments of an existing queue, so late ack (a quorum queue) gets its own name.
+*/}}
+{{- define "bdba.jobqueue.name" -}}
+{{- if .Values.jobQueue.name -}}
+{{- .Values.jobQueue.name -}}
+{{- else if .Values.jobQueue.lateAck -}}
+appcheck-quorum
+{{- else -}}
+appcheck
+{{- end -}}
+{{- end -}}
+
+{{/*
+Job queue environment shared by workers and every frontend component, so that both sides declare
+the queue identically. Nothing is emitted for the default (early ack) setup.
+*/}}
+{{- define "bdba.jobqueue.env" -}}
+{{- $name := include "bdba.jobqueue.name" . }}
+{{- if and .Values.jobQueue.lateAck (eq $name "appcheck") }}
+{{- fail "jobQueue.lateAck needs a job queue name other than 'appcheck': an existing classic queue cannot be turned into a quorum queue. Leave jobQueue.name empty or choose a new name." }}
+{{- end }}
+{{- if ne $name "appcheck" }}
+- name: APPCHECK_JOB_QUEUE
+  value: {{ $name | quote }}
+{{- end }}
+{{- if .Values.jobQueue.lateAck }}
+- name: LATE_ACK
+  value: "true"
+- name: JOB_QUEUE_QUORUM
+  value: "true"
+- name: JOB_QUEUE_DELIVERY_LIMIT
+  value: {{ .Values.jobQueue.deliveryLimit | quote }}
+{{- end }}
+{{- end -}}
+
+{{/*
+The RabbitMQ management plugin is only enabled for the bundled broker when something needs it:
+explicitly, or because KEDA scales on the management API.
+*/}}
+{{- define "bdba.rabbitmq.managementEnabled" -}}
+{{- if and .Values.rabbitmq.enabled (or .Values.rabbitmq.management.enabled (and .Values.worker.keda.enabled (eq .Values.worker.keda.protocol "http"))) -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/* Secret with the read-only monitoring user (keys: username, password) used for the management API. */}}
+{{- define "bdba.rabbitmq.monitoringSecretName" -}}
+{{- if .Values.rabbitmq.enabled -}}
+{{- .Values.rabbitmq.management.monitoring.existingSecret -}}
+{{- else -}}
+{{- required "worker.keda.http.existingSecret is required for KEDA protocol http with an external broker" .Values.worker.keda.http.existingSecret -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "bdba.rabbitmq.brokerUrl" -}}
 {{ $rabbithost := include "bdba.rabbitmq.fullname" . }}
 {{- printf "amqp://%s:%%s@%s.%s/" .Values.rabbitmq.rabbitmq.username $rabbithost .Release.Namespace }}
@@ -219,6 +275,7 @@ envFrom:
 env:
   - name: HOME
     value: "/home/appcheck"
+  {{- with include "bdba.jobqueue.env" . }}{{ . | nindent 2 }}{{ end }}
   {{- if .Values.tasks.concurrency }}
   - name: FRONTEND_WORKER_CONCURRENCY
     value: {{ .Values.tasks.concurrency | quote }}
