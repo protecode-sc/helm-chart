@@ -182,6 +182,16 @@ worker:
     minReplicaCount: 1
     maxReplicaCount: 10
     queueLength: 2
+    # "amqp" counts only jobs waiting in the queue. "http" reads the RabbitMQ management API, which
+    # also counts jobs that workers are running; required with jobQueue.lateAck.
+    protocol: amqp
+    http:
+      # Only for an external broker: management API URL without credentials, for example
+      # https://rabbitmq.example.com:15672, and a secret with the keys `username` and `password`.
+      # The bundled broker is configured through rabbitmq.management.
+      host: ""
+      existingSecret: ""
+      vhost: "/"
   extraEnv: []
 #  resources:
 #    requests:
@@ -397,12 +407,31 @@ versitygw:
   tolerations: []
   affinity: {}
 
+# Scan job queue. See "Late acknowledgement of scan jobs" in README.md.
+jobQueue:
+  # Workers acknowledge a job only when it has finished, so RabbitMQ redelivers the jobs of workers
+  # that died. Declares the queue as a quorum queue, which needs a new queue name (see below) and
+  # worker.keda.protocol=http if worker.keda.enabled.
+  lateAck: false
+  # Empty means "appcheck", or "appcheck-quorum" with lateAck. RabbitMQ cannot change the type or
+  # arguments of an existing queue, so change the name if you change deliveryLimit later.
+  name: ""
+  # Redeliveries after a worker died or lost its connection before a job is failed. 1 means one retry.
+  deliveryLimit: 1
+
 rabbitmq:
   image:
     repository: "docker.io/library/rabbitmq"
-    # Suffix this with -management if access to rabbitmq management is needed
     tag: "4.3.9"
   enabled: true
+  # Management plugin of the bundled broker. It is turned on automatically for KEDA with
+  # worker.keda.protocol=http. Not needed for anything else.
+  management:
+    enabled: false
+    monitoring:
+      # Secret with keys `username` and `password`, for a read-only (monitoring tag) user that the
+      # broker creates at start and KEDA uses to read queue lengths. Create it before installing.
+      existingSecret: bdba-rabbitmq-monitoring-secret
   rabbitmq:
     username: bdba
     existingPasswordSecret: bdba-rabbitmq-password-secret

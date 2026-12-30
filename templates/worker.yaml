@@ -91,6 +91,7 @@ spec:
           env:
             - name: SKIP_FRONTEND_ANNOUNCE
               value: "no"
+            {{- with include "bdba.jobqueue.env" . }}{{ . | nindent 12 }}{{ end }}
             - name: SCANNER_CONCURRENCY
               value: {{ .Values.worker.concurrency | quote }}
             {{- if .Values.rabbitmq.enabled }}

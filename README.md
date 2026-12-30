@@ -756,6 +756,7 @@ Parameter                              | Description                            
 `worker.keda.minReplicaCount`          | Minimum number of workers to scale down to     | 1
 `worker.keda.maxReplicaCount`          | Maximum number of workers to scale up to       | 10
 `worker.keda.queueLength`              | # of jobs required to be in queue to scale up  | 2
+`worker.keda.protocol`                 | `amqp`, or `http` to read the management API   | amqp
 `worker.terminationGracePeriodSeconds` | Termination grace period of worker             | 21600
 
 To use worker autoscaling, KEDA (https://keda.sh) is required to be installed in cluster.
@@ -772,6 +773,47 @@ are no jobs in the queue by sending termination signal to workers, BDBA workers 
 accepting new scan jobs but finishing their current scans. If scan does not finish in
 `worker.terminationGracePeriodSeconds` it will be forcefully killed and fail. If scans fail abruptly when
 downscaling, increasing this value will help.
+
+#### Late acknowledgement of scan jobs
+
+By default a worker acknowledges a scan job as soon as it receives it, so a job is lost if the worker dies
+(for example, out of memory). With late acknowledgement RabbitMQ keeps the job until the worker has finished
+it and redelivers it if the worker died. A job whose worker keeps dying is failed with a clear reason after
+`jobQueue.deliveryLimit` redeliveries instead of looping.
+
+Parameter                  | Description                                                   | Default
+-------------------------- | ------------------------------------------------------------- | -------
+`jobQueue.lateAck`         | Acknowledge jobs late and declare the job queue as quorum     | false
+`jobQueue.name`            | Job queue name; empty is `appcheck`, or `appcheck-quorum`     | ""
+`jobQueue.deliveryLimit`   | Redeliveries before a job is failed                           | 1
+
+The settings reach workers and every frontend component from one place, so they cannot disagree.
+
+*IMPORTANT!*: RabbitMQ cannot change the type or arguments of an existing queue, so late acknowledgement
+uses a new queue (`appcheck-quorum`). Jobs already in the old `appcheck` queue are not consumed by new workers.
+Upgrade when the queue is empty, or keep old workers running until it has drained. Switching back to
+`jobQueue.lateAck=false` returns to `appcheck`. If you later change `jobQueue.deliveryLimit`, also change
+`jobQueue.name`.
+
+With KEDA, late acknowledgement requires `worker.keda.protocol=http`. Jobs that workers are running are not
+acknowledged, so over `amqp` (which counts only waiting jobs) KEDA sees an empty queue and scales workers down
+in the middle of scans. With `http`, KEDA reads the RabbitMQ management API.
+
+For the bundled RabbitMQ this turns on the management plugin (port 15672, reachable only through a separate
+ClusterIP service) and creates a read-only `monitoring` user at start. Create its credentials first:
+
+```
+$ kubectl create secret generic -n <namespace> bdba-rabbitmq-monitoring-secret \
+  --from-literal=username=bdba-monitor --from-literal=password=<random string>
+```
+
+For an external RabbitMQ, give `worker.keda.http.host` (management API URL), `worker.keda.http.existingSecret`
+(same keys) and `worker.keda.http.vhost`, and make sure that the broker has the management plugin enabled and
+supports quorum queues (RabbitMQ 3.8 or newer).
+
+RabbitMQ closes the channel of a consumer that holds a job longer than `consumer_timeout`, which the bundled
+broker sets to 24 hours (`files/rabbitmq.conf`). With late acknowledgement a scan that runs longer than that is
+redelivered, so raise the value if you have such scans.
 
 #### Networking and Security
 

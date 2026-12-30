@@ -16,6 +16,26 @@ spec:
   selector:
     app: "rabbitmq"
     release: {{ .Release.Name }}
+{{- if include "bdba.rabbitmq.managementEnabled" . }}
+---
+# Management API for KEDA. Always ClusterIP, whatever service.type is for the broker.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ template "bdba.rabbitmq.fullname" . }}-management
+  labels:
+{{ include "bdba.labels" . | indent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - port: 15672
+      targetPort: 15672
+      protocol: TCP
+      name: management
+  selector:
+    app: "rabbitmq"
+    release: {{ .Release.Name }}
+{{- end }}
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -24,6 +44,15 @@ metadata:
 data:
   rabbitmq.conf: |-
 {{ .Files.Get "files/rabbitmq.conf" | indent 4 }}
+{{- if include "bdba.rabbitmq.managementEnabled" . }}
+  # The plain rabbitmq image turns the metrics collector off in conf.d, which loads after
+  # rabbitmq.conf, and the management API then has no queue message counts (so KEDA sees 0). This is
+  # mounted over that file. The -management image does not have it.
+  metrics-collector.conf: |-
+    management_agent.disable_metrics_collector = false
+  enabled_plugins: |-
+    [rabbitmq_management].
+{{- end }}
 ---
 apiVersion: apps/v1
 kind: StatefulSet
@@ -107,11 +136,58 @@ spec:
             successThreshold: {{ .Values.rabbitmq.readinessProbe.successThreshold | default 1 }}
             failureThreshold: {{ .Values.rabbitmq.readinessProbe.failureThreshold | default 1 }}
           {{- end }}
+          {{- if include "bdba.rabbitmq.managementEnabled" . }}
+          ports:
+            - name: amqp
+              containerPort: 5672
+            - name: management
+              containerPort: 15672
+          lifecycle:
+            postStart:
+              exec:
+                # Creates or updates the read-only monitoring user. A failure is logged but does not
+                # restart the broker.
+                command:
+                  - /bin/sh
+                  - -c
+                  - |
+                    # The hook can run before the node has started, and await_startup then fails at once
+                    # instead of waiting, so retry for up to 5 minutes.
+                    i=0
+                    until rabbitmqctl -q await_startup --timeout 10 >/dev/null 2>&1; do
+                      i=$((i + 1))
+                      if [ "$i" -gt 30 ]; then
+                        echo "Creating the RabbitMQ monitoring user failed: the node did not start" >/proc/1/fd/2
+                        exit 1
+                      fi
+                      sleep 5
+                    done
+                    {
+                      { rabbitmqctl add_user "$MONITORING_USER" "$MONITORING_PASSWORD" ||
+                        rabbitmqctl change_password "$MONITORING_USER" "$MONITORING_PASSWORD"; } &&
+                      rabbitmqctl set_user_tags "$MONITORING_USER" monitoring &&
+                      rabbitmqctl set_permissions -p / "$MONITORING_USER" "" "" ""
+                    } >/proc/1/fd/1 2>&1 || echo "Creating the RabbitMQ monitoring user failed" >/proc/1/fd/2
+          {{- end }}
           env:
             - name: RABBITMQ_DEFAULT_USER
               value: {{ .Values.rabbitmq.rabbitmq.username | quote }}
             - name: RABBITMQ_CONFIG_FILE
               value: "/conf/rabbitmq.conf"
+            {{- if include "bdba.rabbitmq.managementEnabled" . }}
+            - name: RABBITMQ_ENABLED_PLUGINS_FILE
+              value: "/conf/enabled_plugins"
+            - name: MONITORING_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ template "bdba.rabbitmq.monitoringSecretName" . }}
+                  key: username
+            - name: MONITORING_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ template "bdba.rabbitmq.monitoringSecretName" . }}
+                  key: password
+            {{- end }}
             - name: RABBITMQ_DEFAULT_PASS
               valueFrom:
                 secretKeyRef:
@@ -126,6 +202,12 @@ spec:
             - name: {{ template "bdba.rabbitmq.fullname" . }}-configuration
               mountPath: "/conf"
               readOnly: true
+            {{- if include "bdba.rabbitmq.managementEnabled" . }}
+            - name: {{ template "bdba.rabbitmq.fullname" . }}-configuration
+              mountPath: /etc/rabbitmq/conf.d/20-management_agent.disable_metrics_collector.conf
+              subPath: metrics-collector.conf
+              readOnly: true
+            {{- end }}
         {{- if .Values.rabbitmq.sidecarContainers }}
         {{- range $name, $spec := .Values.rabbitmq.sidecarContainers }}
         - name: {{ $name }}
