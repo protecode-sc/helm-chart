@@ -60,6 +60,9 @@ spec:
         - name: "memcached"
           image: "{{ .Values.memcached.image.repository }}:{{ .Values.memcached.image.tag }}"
           imagePullPolicy: {{ .Values.memcached.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
           args: [ "-l", "0.0.0.0" ]
           livenessProbe:
             tcpSocket:

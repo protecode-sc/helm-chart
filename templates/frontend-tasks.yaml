@@ -34,6 +34,9 @@ spec:
         - name: {{ .Chart.Name }}-tasks-wait
           image: "{{ .Values.frontend.repository }}:{{ .Values.frontend.tag }}"
           imagePullPolicy: {{ .Values.frontend.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
           args: [ "wait"]
           {{- include "bdba.frontendenv" . | nindent 10 }}
           volumeMounts:
@@ -79,11 +82,15 @@ spec:
             - name: {{ include "bdba.fullname" . }}-tasks-applog
               mountPath: /app-log
           securityContext:
+            allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
         {{- if .Values.frontend.applicationLogging.enabled }}
         - name: {{ .Chart.Name }}-tasks-fluentbit
           image: "{{ .Values.fluentbit.repository }}:{{ .Values.fluentbit.tag }}"
           imagePullPolicy: {{ .Values.fluentbit.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
           command: ["/fluent-bit/bin/fluent-bit", "-c", "/bdba-fluentbit/fluent-bit.conf"]
           volumeMounts:
             - name:  {{ include "bdba.fullname" . }}-tasks-applog

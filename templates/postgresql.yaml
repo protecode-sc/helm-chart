@@ -101,6 +101,8 @@ spec:
       initContainers:
         - name: {{ template "bdba.postgresql.fullname" . }}-ensure-db
           image: "{{ .Values.postgresql.image.repository }}:{{ .Values.postgresql.image.tag }}"
+          securityContext:
+            allowPrivilegeEscalation: false
           command:
             - "/usr/local/bin/docker-ensure-initdb.sh"
           volumeMounts:
@@ -121,6 +123,8 @@ spec:
         - name: {{ template "bdba.postgresql.fullname" . }}-upgrader
           image: "{{ .Values.pgupgrader.image.repository}}:{{ .Values.pgupgrader.image.tag}}"
           imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
           volumeMounts:
             - name: data
               mountPath: "/pgvolume"
@@ -136,6 +140,8 @@ spec:
         - name: {{ template "bdba.postgresql.fullname" . }}
           image: "{{ .Values.postgresql.image.repository }}:{{ .Values.postgresql.image.tag }}"
           imagePullPolicy: {{ .Values.postgresql.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
           lifecycle:
             preStop:
               exec:

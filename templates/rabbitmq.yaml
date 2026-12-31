@@ -66,6 +66,8 @@ spec:
         - name: {{ template "bdba.rabbitmq.fullname" . }}-init
           image: "{{ .Values.rabbitmq.image.repository }}:{{ .Values.rabbitmq.image.tag }}"
           imagePullPolicy: {{ .Values.rabbitmq.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
           command: ["/bin/sh", "-c", "if [ -f /var/lib/rabbitmq/.erlang.cookie ]; then chmod 0400 /var/lib/rabbitmq/.erlang.cookie; fi"]
           volumeMounts:
             - name: data
@@ -81,6 +83,8 @@ spec:
         - name: {{ template "bdba.rabbitmq.fullname" . }}
           image: "{{ .Values.rabbitmq.image.repository }}:{{ .Values.rabbitmq.image.tag }}"
           imagePullPolicy: {{ .Values.rabbitmq.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
           {{- if .Values.rabbitmq.livenessProbe.enabled }}
           livenessProbe:
             exec:

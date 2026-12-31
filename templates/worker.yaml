@@ -205,11 +205,15 @@ spec:
             {{- end }}
 
           securityContext:
+            allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
         {{- if .Values.worker.applicationLogging.enabled }}
         - name: {{ .Chart.Name }}-worker-fluentbit
           image: "{{ .Values.fluentbit.repository }}:{{ .Values.fluentbit.tag }}"
           imagePullPolicy: {{ .Values.fluentbit.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
           command: ["/fluent-bit/bin/fluent-bit", "-c", "/bdba-fluentbit/fluent-bit.conf"]
           volumeMounts:
             - name: {{ include "bdba.fullname" . }}-worker-applog
