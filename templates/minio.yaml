@@ -77,6 +77,8 @@ spec:
         - name: "minio"
           image: "{{ .Values.minio.image.repository }}:{{ .Values.minio.image.tag }}"
           imagePullPolicy: {{ .Values.minio.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
           command: [ "/bin/sh", "-ce", "/usr/bin/docker-entrypoint.sh minio server /export" ]
           env:
           - name: MINIO_ACCESS_KEY

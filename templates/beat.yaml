@@ -68,6 +68,7 @@ spec:
           volumeMounts:
           {{- include "bdba.frontendmounts" . | indent 12 }}
           securityContext:
+            allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
           resources:
             {{- toYaml .Values.beat.resources | nindent 12 }}

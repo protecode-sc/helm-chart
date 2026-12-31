@@ -34,6 +34,9 @@ spec:
         - name: {{ .Chart.Name }}-updater-init
           image: "{{ .Values.frontend.repository }}:{{ .Values.frontend.tag }}"
           imagePullPolicy: {{ .Values.frontend.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
           resources:
             {{- toYaml .Values.updater.resources | nindent 12 }}
           args: [ "init"]
@@ -72,6 +75,7 @@ spec:
             failureThreshold: 5
             timeoutSeconds: 35
           securityContext:
+            allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
           resources:
             {{- toYaml .Values.updater.resources | nindent 12 }}
@@ -87,6 +91,9 @@ spec:
         - name: {{ .Chart.Name }}-updater-fluentbit
           image: "{{ .Values.fluentbit.repository }}:{{ .Values.fluentbit.tag }}"
           imagePullPolicy: {{ .Values.fluentbit.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
           command: ["/fluent-bit/bin/fluent-bit", "-c", "/bdba-fluentbit/fluent-bit.conf"]
           volumeMounts:
             - name:  {{ include "bdba.fullname" . }}-updater-applog

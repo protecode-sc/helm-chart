@@ -191,6 +191,8 @@ spec:
         - name: {{ .Chart.Name }}-fluentd
           image: "{{ .Values.fluentd.repository }}:{{ .Values.fluentd.tag }}"
           imagePullPolicy: {{ .Values.fluentd.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
           args: ["-c", "/bdba-fluentd/fluentd.conf"]
           env:
             {{- include "bdba.s3env" . | nindent 12 }}

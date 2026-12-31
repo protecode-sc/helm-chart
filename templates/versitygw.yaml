@@ -61,6 +61,8 @@ spec:
         - name: "versitygw"
           image: "{{ .Values.versitygw.image.repository }}:{{ .Values.versitygw.image.tag }}"
           imagePullPolicy: {{ .Values.versitygw.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
           command: [ "/usr/local/bin/docker-entrypoint.sh" ]
           args: ["--health", "/health", "--port", ":{{ .Values.versitygw.service.port }}", "posix", "/data"]
           env:
